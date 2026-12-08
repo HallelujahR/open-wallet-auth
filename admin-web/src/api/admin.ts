@@ -42,6 +42,9 @@ export const adminApi = {
       skipAdminAuth: true,
     });
   },
+  createUser(data: { email: string; username?: string; password: string }) {
+    return request<IdentityUser>({ url: "/api/v1/admin/users", method: "POST", data });
+  },
   listUsers(params: {
     keyword?: string;
     status?: string;

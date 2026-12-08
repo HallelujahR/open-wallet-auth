@@ -33,6 +33,23 @@ func NewAdminHandler(admin *adminusecase.Service, tokenHasher authusecase.TokenH
 	return &AdminHandler{admin: admin, tokenHasher: tokenHasher}
 }
 
+func (h *AdminHandler) CreateUser(c *gin.Context) {
+	var req dto.AdminCreateUserRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.Error(c, http.StatusBadRequest, adminusecase.ErrInvalidInput, "请填写邮箱和初始密码")
+		return
+	}
+	u, err := h.admin.CreateUser(c.Request.Context(), adminusecase.CreateUserRequest{
+		Email: req.Email, Username: req.Username, Password: req.Password,
+		IP: c.ClientIP(), UserAgent: c.Request.UserAgent(),
+	})
+	if err != nil {
+		writeAdminError(c, err)
+		return
+	}
+	response.OK(c, toAdminUserResponse(*u, nil, nil))
+}
+
 // ListUsers returns paginated identity users.
 // ListUsers 返回分页身份用户列表。
 func (h *AdminHandler) ListUsers(c *gin.Context) {
@@ -262,6 +279,8 @@ func writeAdminError(c *gin.Context, err error) {
 	var appErr *domain.Error
 	if errors.As(err, &appErr) {
 		switch appErr.Code {
+		case adminusecase.ErrEmailAlreadyExists:
+			response.Error(c, http.StatusConflict, appErr.Code, appErr.Message)
 		case adminusecase.ErrUserNotFound:
 			response.Error(c, http.StatusNotFound, appErr.Code, appErr.Message)
 		case adminusecase.ErrBindingNotFound:

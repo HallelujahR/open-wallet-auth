@@ -457,6 +457,36 @@ paths:
         "200":
           description: Created client
   /api/v1/admin/users:
+    post:
+      summary: Create an identity user with an email and initial password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                username:
+                  type: string
+                  maxLength: 128
+                password:
+                  type: string
+                  format: password
+                  minLength: 8
+                  description: Maximum 72 UTF-8 bytes
+      responses:
+        "200":
+          description: Created identity user
+        "400":
+          description: Invalid user details
+        "401":
+          description: Invalid management token
+        "409":
+          description: Email already exists (case-insensitive)
     get:
       summary: List identity users for internal management
       parameters:

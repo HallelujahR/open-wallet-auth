@@ -120,6 +120,9 @@ func (s *Service) Register(ctx context.Context, req RegisterRequest) (*RegisterR
 		Status:       user.StatusActive,
 	}
 	if err := s.users.Create(ctx, u); err != nil {
+		if errors.Is(err, repository.ErrEmailAlreadyExists) {
+			return nil, domain.NewError(ErrEmailAlreadyExists, "email already exists")
+		}
 		return nil, err
 	}
 

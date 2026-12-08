@@ -2,6 +2,9 @@ package repository
 
 import (
 	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5/pgconn"
 	"strings"
 	"time"
 
@@ -39,7 +42,7 @@ func (r *UserRepository) FindByID(ctx context.Context, id string) (*domainuser.U
 // FindByEmail 按归一化邮箱查询用户。
 func (r *UserRepository) FindByEmail(ctx context.Context, email string) (*domainuser.User, error) {
 	var row model.User
-	if err := r.db.WithContext(ctx).Where("email = ?", email).First(&row).Error; err != nil {
+	if err := r.db.WithContext(ctx).Where("lower(btrim(email)) = lower(?)", strings.TrimSpace(email)).First(&row).Error; err != nil {
 		return nil, mapGormError(err)
 	}
 	return toDomainUser(row), nil
@@ -79,7 +82,19 @@ func (r *UserRepository) Create(ctx context.Context, u *domainuser.User) error {
 		CreatedAt:    u.CreatedAt,
 		UpdatedAt:    u.UpdatedAt,
 	}
-	return r.db.WithContext(ctx).Create(&row).Error
+	return mapUserEmailError(r.db.WithContext(ctx).Create(&row).Error)
+}
+
+// Both the SQL migrations and GORM auto-migration retain the original exact-email index.
+func mapUserEmailError(err error) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		switch pgErr.ConstraintName {
+		case "users_email_key", "idx_users_email", "idx_users_email_normalized":
+			return domainrepo.ErrEmailAlreadyExists
+		}
+	}
+	return err
 }
 
 // UpdateLoginInfo stores the latest successful login time.
@@ -100,7 +115,7 @@ func (r *UserRepository) UpdateEmail(ctx context.Context, userID string, email s
 		Where("id = ?", userID).
 		Updates(map[string]any{"email": stringPtrOrNil(email), "updated_at": time.Now().UTC()})
 	if result.Error != nil {
-		return result.Error
+		return mapUserEmailError(result.Error)
 	}
 	if result.RowsAffected == 0 {
 		return domainrepo.ErrNotFound

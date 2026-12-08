@@ -3,8 +3,10 @@ package admin
 import (
 	"context"
 	"errors"
+	"net/mail"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/open-wallet-auth/open-wallet-auth/internal/domain"
 	"github.com/open-wallet-auth/open-wallet-auth/internal/domain/audit"
@@ -16,9 +18,10 @@ import (
 )
 
 const (
-	ErrInvalidInput    = "ADMIN_INVALID_INPUT"
-	ErrUserNotFound    = "ADMIN_USER_NOT_FOUND"
-	ErrBindingNotFound = "ADMIN_BINDING_NOT_FOUND"
+	ErrEmailAlreadyExists = "ADMIN_EMAIL_ALREADY_EXISTS"
+	ErrInvalidInput       = "ADMIN_INVALID_INPUT"
+	ErrUserNotFound       = "ADMIN_USER_NOT_FOUND"
+	ErrBindingNotFound    = "ADMIN_BINDING_NOT_FOUND"
 )
 
 // Service orchestrates identity-management queries and commands.
@@ -53,6 +56,14 @@ type Dependencies struct {
 // PasswordHasher 是管理端重置密码使用的哈希端口，避免用例层依赖具体算法。
 type PasswordHasher interface {
 	Hash(plain string) (string, error)
+}
+
+type CreateUserRequest struct {
+	Email     string
+	Username  string
+	Password  string
+	IP        string
+	UserAgent string
 }
 
 // UserListRequest is the input for listing identity users.
@@ -201,6 +212,41 @@ func NewService(deps Dependencies) *Service {
 		limits:    deps.Limits,
 		hasher:    deps.Hasher,
 	}
+}
+
+// CreateUser provisions an email/password identity without issuing a session.
+func (s *Service) CreateUser(ctx context.Context, req CreateUserRequest) (*user.User, error) {
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+	address, err := mail.ParseAddress(email)
+	if err != nil || address.Address != email || len(email) > 255 {
+		return nil, domain.NewError(ErrInvalidInput, "请输入有效的邮箱地址")
+	}
+	username := strings.TrimSpace(req.Username)
+	if username == "" {
+		username, _, _ = strings.Cut(email, "@")
+	}
+	if utf8.RuneCountInString(username) > 128 {
+		return nil, domain.NewError(ErrInvalidInput, "用户名最多 128 个字符")
+	}
+	if utf8.RuneCountInString(strings.TrimSpace(req.Password)) < 8 || len(req.Password) > 72 {
+		return nil, domain.NewError(ErrInvalidInput, "密码至少 8 个字符，最多 72 字节")
+	}
+	hash, err := s.hasher.Hash(req.Password)
+	if err != nil {
+		return nil, err
+	}
+	u := &user.User{Username: username, Email: email, PasswordHash: hash, Status: user.StatusActive}
+	if err := s.users.Create(ctx, u); err != nil {
+		if errors.Is(err, repository.ErrEmailAlreadyExists) {
+			return nil, domain.NewError(ErrEmailAlreadyExists, "该邮箱已存在")
+		}
+		return nil, err
+	}
+	s.recordSecurityEvent(ctx, audit.SecurityEvent{
+		UserID: u.ID, EventType: audit.SecurityEventAdminCreateUser, TargetType: "user", TargetID: u.ID,
+		IP: req.IP, UserAgent: req.UserAgent, Success: true,
+	})
+	return u, nil
 }
 
 // ListUsers returns identity users with pagination and simple search.

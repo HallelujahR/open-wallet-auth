@@ -40,6 +40,7 @@ type SecurityEventFilter struct {
 // AdminUserRepository defines user operations required by identity management.
 // AdminUserRepository 定义身份管理接口需要的用户仓储能力。
 type AdminUserRepository interface {
+	Create(ctx context.Context, u *user.User) error
 	FindByID(ctx context.Context, id string) (*user.User, error)
 	List(ctx context.Context, filter UserListFilter) ([]user.User, int64, error)
 	UpdatePassword(ctx context.Context, userID string, passwordHash string) error

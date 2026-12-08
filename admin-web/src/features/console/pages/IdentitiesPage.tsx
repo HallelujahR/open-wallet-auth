@@ -25,11 +25,13 @@ import {
   GoogleOutlined,
   MailOutlined,
   PhoneOutlined,
+  PlusOutlined,
   UnlockOutlined,
   UserOutlined,
   WalletOutlined,
 } from "@ant-design/icons";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ApiError } from "../../../api/client";
 import { adminApi } from "../../../api/admin";
 import { StatusBadge } from "../../../components/StatusBadge";
 import type {
@@ -50,6 +52,9 @@ export function IdentitiesPage() {
   const [status, setStatus] = useState<string>();
   const [detail, setDetail] = useState<IdentityDetail | null>(null);
   const [loading, setLoading] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [createForm] = Form.useForm<{ email: string; username?: string; password: string }>();
   const [passwordTarget, setPasswordTarget] = useState<IdentityUser | null>(
     null,
   );
@@ -86,6 +91,26 @@ export function IdentitiesPage() {
   };
 
   useEffect(load, [page]);
+
+  const createUser = async (values: { email: string; username?: string; password: string }) => {
+    setCreating(true);
+    try {
+      await adminApi.createUser(values);
+      setCreateOpen(false);
+      createForm.resetFields();
+      message.success("用户已创建");
+      if (page === 1) load();
+      else setPage(1);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "ADMIN_EMAIL_ALREADY_EXISTS") {
+        createForm.setFields([{ name: "email", errors: ["该邮箱已存在"] }]);
+      } else {
+        message.error(err instanceof Error ? err.message : "创建失败");
+      }
+    } finally {
+      setCreating(false);
+    }
+  };
 
   const openDetail = (userId: string) => {
     adminApi
@@ -165,6 +190,7 @@ export function IdentitiesPage() {
       <PageHeader
         title="身份用户"
         description="查看用户身份、登录方式与账号状态。"
+        actions={<Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>创建用户</Button>}
       />
       <Card className="identity-card">
         <Form
@@ -348,6 +374,49 @@ export function IdentitiesPage() {
           ]}
         />
       </Card>
+      <Modal
+        title="创建用户"
+        open={createOpen}
+        okText="创建"
+        cancelText="取消"
+        confirmLoading={creating}
+        onOk={() => createForm.submit()}
+        onCancel={() => {
+          if (creating) return;
+          setCreateOpen(false);
+          createForm.resetFields();
+        }}
+      >
+        <Form form={createForm} layout="vertical" onFinish={createUser} disabled={creating}>
+          <Form.Item
+            label="邮箱"
+            name="email"
+            normalize={(value: string) => value.trim()}
+            rules={[
+              { required: true, message: "请输入邮箱" },
+              { type: "email", max: 255, message: "请输入有效的邮箱地址" },
+            ]}
+          >
+            <Input autoComplete="off" placeholder="name@example.com" />
+          </Form.Item>
+          <Form.Item label="用户名" name="username">
+            <Input maxLength={128} placeholder="选填，默认使用邮箱前缀" autoComplete="off" />
+          </Form.Item>
+          <Form.Item
+            label="初始密码"
+            name="password"
+            rules={[
+              { required: true, message: "请输入初始密码" },
+              { min: 8, transform: (value: string) => value?.trim(), message: "密码至少 8 个字符" },
+              { validator: (_, value) => new TextEncoder().encode(value).length <= 72
+                ? Promise.resolve()
+                : Promise.reject(new Error("密码最多 72 字节")) },
+            ]}
+          >
+            <Input.Password autoComplete="new-password" />
+          </Form.Item>
+        </Form>
+      </Modal>
       <Drawer
         width={880}
         title="身份详情"

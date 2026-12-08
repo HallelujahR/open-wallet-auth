@@ -3,7 +3,10 @@ package admin
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
+
+	"github.com/open-wallet-auth/open-wallet-auth/internal/domain"
 	"time"
 
 	"github.com/open-wallet-auth/open-wallet-auth/internal/domain/audit"
@@ -15,6 +18,49 @@ import (
 	infraratelimit "github.com/open-wallet-auth/open-wallet-auth/internal/infrastructure/ratelimit"
 	"github.com/open-wallet-auth/open-wallet-auth/internal/repository"
 )
+
+func TestServiceCreateUser(t *testing.T) {
+	service := newTestService()
+	req := CreateUserRequest{Email: "  New.User@Example.COM ", Password: "password123"}
+	u, err := service.CreateUser(context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u.Email != "new.user@example.com" || u.Username != "new.user" || u.PasswordHash != "hash:password123" || u.Status != user.StatusActive {
+		t.Fatal("incorrect identity or credentials")
+	}
+	event := service.activity.(*memoryAdminActivity).lastEvent
+	if event == nil || event.EventType != audit.SecurityEventAdminCreateUser || event.UserID != u.ID {
+		t.Fatal("missing creation event")
+	}
+
+	req.Email = "ALICE@example.com"
+	_, err = service.CreateUser(context.Background(), req)
+	var appErr *domain.Error
+	if !errors.As(err, &appErr) || appErr.Code != ErrEmailAlreadyExists {
+		t.Fatalf("expected duplicate email error, got %v", err)
+	}
+}
+
+func TestServiceCreateUserRejectsInvalidInput(t *testing.T) {
+	for _, req := range []CreateUserRequest{
+		{Email: "invalid", Password: "password123"},
+		{Email: "Name <a@example.com>", Password: "password123"},
+		{Email: "a@example.com", Password: "short"},
+		{Email: "a@example.com", Password: strings.Repeat("界", 25)},
+		{Email: "a@example.com", Password: "password123", Username: strings.Repeat("a", 129)},
+	} {
+		service := newTestService()
+		_, err := service.CreateUser(context.Background(), req)
+		var appErr *domain.Error
+		if !errors.As(err, &appErr) || appErr.Code != ErrInvalidInput {
+			t.Fatalf("expected invalid input, got %v", err)
+		}
+		if service.activity.(*memoryAdminActivity).recorded {
+			t.Fatal("unexpected security event")
+		}
+	}
+}
 
 func TestServiceListUsers(t *testing.T) {
 	service := newTestService()
@@ -227,6 +273,14 @@ func newTestService() *Service {
 type memoryAdminUsers struct {
 	status       user.Status
 	passwordHash string
+}
+
+func (m *memoryAdminUsers) Create(ctx context.Context, u *user.User) error {
+	if u.Email == "alice@example.com" {
+		return repository.ErrEmailAlreadyExists
+	}
+	u.ID = "usr_new"
+	return nil
 }
 
 func (m *memoryAdminUsers) FindByID(ctx context.Context, id string) (*user.User, error) {

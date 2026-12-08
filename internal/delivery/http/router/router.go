@@ -146,6 +146,7 @@ func New(deps Dependencies) *gin.Engine {
 			admin := v1.Group("/admin", middleware.RequireAdminToken(deps.AdminToken))
 			{
 				admin.GET("/dashboard", deps.Admin.Dashboard)
+				admin.POST("/users", deps.Admin.CreateUser)
 				admin.GET("/users", deps.Admin.ListUsers)
 				admin.GET("/users/:user_id", deps.Admin.GetUser)
 				admin.PATCH("/users/:user_id/status", deps.Admin.UpdateUserStatus)

@@ -32,6 +32,7 @@ export function securityEventLabel(event: string) {
         unbind_email: "解绑邮箱",
         unbind_phone: "解绑手机",
         unbind_wallet: "解绑钱包",
+        admin_create_user: "后台创建用户",
         unbind_oauth: "解绑第三方账号",
       } as Record<string, string>
     )[event] ||

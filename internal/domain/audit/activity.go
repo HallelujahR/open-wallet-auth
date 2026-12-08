@@ -20,6 +20,7 @@ type SecurityEventType string
 const (
 	SecurityEventChangePassword   SecurityEventType = "change_password"
 	SecurityEventResetPassword    SecurityEventType = "reset_password"
+	SecurityEventAdminCreateUser  SecurityEventType = "admin_create_user"
 	SecurityEventAdminSetPassword SecurityEventType = "admin_set_password"
 	SecurityEventBindEmail        SecurityEventType = "bind_email"
 	SecurityEventBindPhone        SecurityEventType = "bind_phone"

@@ -9,6 +9,8 @@ import (
 
 var ErrNotFound = errors.New("repository: not found")
 
+var ErrEmailAlreadyExists = errors.New("repository: email already exists")
+
 // UserRepository defines persistence operations for users.
 type UserRepository interface {
 	FindByID(ctx context.Context, id string) (*user.User, error)

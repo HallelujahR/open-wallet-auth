@@ -14,6 +14,12 @@ type AdminLoginResponse struct {
 	AdminToken string `json:"admin_token"`
 }
 
+type AdminCreateUserRequest struct {
+	Email    string `json:"email" binding:"required"`
+	Username string `json:"username"`
+	Password string `json:"password" binding:"required"`
+}
+
 // AdminUserResponse is the management view of an identity user.
 // AdminUserResponse 是身份用户的管理视图。
 type AdminUserResponse struct {

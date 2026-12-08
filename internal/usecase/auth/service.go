@@ -246,6 +246,9 @@ func (s *Service) BindEmail(ctx context.Context, req BindEmailRequest) (*BindCon
 		return nil, domain.NewError(ErrInvalidCode, "invalid or expired email code")
 	}
 	if err := s.users.UpdateEmail(ctx, userID, email); err != nil {
+		if errors.Is(err, repository.ErrEmailAlreadyExists) {
+			return nil, domain.NewError(ErrEmailAlreadyBound, "email is already bound to another account")
+		}
 		return nil, err
 	}
 	s.recordSecurityEvent(ctx, audit.SecurityEvent{
