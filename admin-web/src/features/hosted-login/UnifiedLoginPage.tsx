@@ -55,6 +55,9 @@ export function UnifiedLoginPage({
   const clientID = searchParams.get("client_id") || "default";
   const returnURI = searchParams.get("return_uri") || "";
   const clientState = searchParams.get("state") || "";
+  const accountID = searchParams.get("account_id");
+  searchParams.delete("account_id");
+  const loginSearch = searchParams.size ? `?${searchParams}` : "";
   const contextKey = JSON.stringify([clientID, returnURI, clientState]);
   const [config, setConfig] = useState<{
     key: string;
@@ -138,14 +141,15 @@ export function UnifiedLoginPage({
         <ChangePasswordPage
           key={contextKey}
           clientID={clientID}
-          loginURL={`/login${search}`}
+          accountID={accountID}
+          loginURL={`/login${loginSearch}`}
         />
       ) : (
         <LoginContent
           key={contextKey}
           pageConfig={pageConfig}
           clientState={clientState}
-          search={search}
+          search={loginSearch}
         />
       )}
     </AuthShell>
@@ -503,8 +507,7 @@ function LoginContent({
                     </button>
 
                     <Link
-                      to={passwordURL}
-                      state={{ sessionID: account.session_id }}
+                      to={`${passwordURL}${search ? "&" : "?"}account_id=${encodeURIComponent(account.id)}`}
                       aria-label={`修改 ${account.email || account.username || account.id} 的密码`}
                     >
                       修改密码

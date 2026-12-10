@@ -114,12 +114,13 @@ Google/GitHub 的第三方 OAuth 回调是认证中台的 `/api/v1/oauth/<provid
 ```ts
 const url = new URL("/account/password", AUTH_BASE_URL);
 url.searchParams.set("client_id", CLIENT_ID);
+url.searchParams.set("account_id", currentUser.authUserId);
 // 将 url.href 用作链接地址，使用 target="_blank" 和 rel="noopener noreferrer"。
 ```
 
-- 为所有登录方式保留「修改密码」入口。中台根据当前浏览器的有效账号会话判断。多个账号时由用户选择；无会话时可手动输入注册邮箱和旧密码。
+- 为所有登录方式保留「修改密码」入口。将示例中的 `currentUser.authUserId` 替换为当前业务登录会话关联的统一身份 ID（已验证的 JWT `sub` 或中台 profile 的 `data.id`）。中台将 `account_id` 与浏览器的有效会话匹配，直接打开该账号的改密页，目标会话失效时提示重新登录。不要传业务用户表的主键，也不要使用最近一次登录的其他账号。
 - 已有邮箱且设置过密码的账号进入改密表单。无密码账号看到其已绑定的登录方式（如 GitHub、Google、钱包或手机验证码）及无法修改密码的原因。绑定多种方式时列出全部。业务系统无需按邮箱域名或最近登录按钮推断账号类型。
-- 用户在中台输入注册邮箱、旧密码，并输入两次新密码。页面确认两次输入一致后，中台使用该应用的密码登录接口确认身份，然后调用 `PATCH /api/v1/auth/password`。全程无需邮件、验证码或业务平台代收密码。链接只传 `client_id`，无需令牌、邮箱、`return_uri`、`state` 或新增回调白名单。
+- 来自业务账号的链接会显示只读邮箱。用户在中台输入旧密码，并输入两次新密码。页面确认两次输入一致后，中台使用该应用的密码登录接口确认身份，然后调用 `PATCH /api/v1/auth/password`。全程无需邮件、验证码或业务平台代收密码。链接传 `client_id` 和 `account_id`，无需令牌、邮箱、`return_uri`、`state` 或新增回调白名单。
 - 成功后中台显示确认页，用户可关闭标签页返回业务。现有业务会话按原策略继续；同一统一账号下次使用密码登录时使用新密码。
 - 接入验收使用专用测试账号：从业务入口打开正确的中台域名，确认旧密码填错会被拒绝，成功修改后新密码可登录、旧密码失效。先确认目标中台已部署改密页面及 profile 字段。
 

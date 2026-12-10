@@ -97,9 +97,9 @@ The hero title is runtime editable. Visible login pages refresh settings every f
 
 ## Hosted password changes
 
-Link **Change password** in account settings to `<AUTH_BASE_URL>/account/password?client_id=<CLIENT_ID>`. Open it in a new tab to keep the business session in place. Only the client ID is needed. The auth service handles all password inputs.
+Link **Change password** in account settings to `<AUTH_BASE_URL>/account/password?client_id=<CLIENT_ID>&account_id=<AUTH_USER_ID>`. Open it in a new tab to keep the business session in place. Use the current business session’s verified JWT `sub` or profile `data.id` for `account_id` and encode both parameters. The auth service handles all password inputs.
 
-Users enter their current password and confirm the new password twice. The page requires no email delivery. Users with multiple browser accounts select an account. Passwordless accounts see their bound sign-in methods and an explanation. With no browser session, a password user can enter their registered email. Same-origin account pickers can request `include_login_methods=true` on the sessions endpoint for passwordless account details.
+Users enter their current password and confirm the new password twice. The page requires no email delivery. The page matches the requested identity to a browser session and locks its email. An expired or unmatched target requires signing in again. Passwordless accounts see their bound sign-in methods and an explanation. An untargeted visit with no browser session still supports manual email entry. Same-origin account pickers can request `include_login_methods=true` on the sessions endpoint for passwordless account details.
 
 ## Legacy Password Migration
 

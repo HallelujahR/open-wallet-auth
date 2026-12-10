@@ -226,10 +226,6 @@ a:focus-visible {
   text-align: center;
   line-height: 1.8;
 }
-.password-account-select {
-  width: 100%;
-  margin-bottom: 20px;
-}
 .auth-password-link {
   margin-top: 12px;
   text-align: right;

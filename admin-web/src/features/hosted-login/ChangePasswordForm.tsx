@@ -4,6 +4,7 @@ import { ArrowLeftOutlined, LockOutlined } from "@ant-design/icons";
 import { Alert, Button, Form, Input, Result, Typography } from "antd";
 import { publicAuthApi } from "../../api/auth";
 import { ApiError } from "../../api/client";
+import type { BrowserAccount } from "../../types/api";
 import { EmailField } from "./EmailField";
 
 type PasswordChangeValues = {
@@ -16,11 +17,11 @@ type PasswordChangeValues = {
 export function ChangePasswordForm({
   clientID,
   loginURL,
-  email,
+  account,
 }: {
   clientID: string;
   loginURL: string;
-  email?: string;
+  account?: BrowserAccount;
 }) {
   const [error, setError] = useState("");
   const [changedEmail, setChangedEmail] = useState("");
@@ -42,6 +43,10 @@ export function ChangePasswordForm({
         email: email.trim(),
         password: current_password,
       });
+      if (account && result.user.id !== account.id) {
+        setError("账号信息已变化，请从原账号重新进入。");
+        return;
+      }
       await publicAuthApi.changePassword(clientID, result.token.access_token, {
         current_password,
         new_password,
@@ -79,7 +84,8 @@ export function ChangePasswordForm({
       <div className="auth-card-heading">
         <Typography.Title level={2}>修改密码</Typography.Title>
         <Typography.Paragraph type="secondary">
-          此页用于修改统一账号的邮箱登录密码。仅使用钱包、GitHub 或 Google 登录的用户，请返回登录页，选择原登录方式。
+          此页用于修改统一账号的邮箱登录密码。仅使用钱包、GitHub 或 Google
+          登录的用户，请返回登录页，选择原登录方式。
         </Typography.Paragraph>
       </div>
       {error && (
@@ -89,11 +95,11 @@ export function ChangePasswordForm({
         layout="vertical"
         size="large"
         requiredMark={false}
-        initialValues={{ email }}
+        initialValues={{ email: account?.email }}
         onFinish={submit}
         disabled={loading}
       >
-        <EmailField readOnly={!!email} />
+        <EmailField readOnly={!!account} />
         <Form.Item
           label="旧密码"
           name="current_password"
