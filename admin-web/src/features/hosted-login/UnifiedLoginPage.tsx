@@ -23,7 +23,7 @@ import {
   Typography,
 } from "antd";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { publicAuthApi, type OAuthProvider } from "../../api/auth";
 import { ApiError } from "../../api/client";
 import { authApiBaseUrl } from "../../config";
@@ -33,6 +33,7 @@ import type {
   BrowserAccount,
   PublicLoginConfig,
 } from "../../types/api";
+import { ChangePasswordPage } from "./ChangePasswordPage";
 import { buildLoginTabs } from "./LoginTabs";
 import type {
   EIP6963ProviderDetail,
@@ -44,69 +45,28 @@ import type {
   WalletProvider,
 } from "./types";
 
-export function UnifiedLoginPage() {
-  const { message } = App.useApp();
-  const [searchParams] = useSearchParams();
+export function UnifiedLoginPage({
+  changePassword = false,
+}: {
+  changePassword?: boolean;
+}) {
+  const { search } = useLocation();
+  const searchParams = new URLSearchParams(search);
   const clientID = searchParams.get("client_id") || "default";
   const returnURI = searchParams.get("return_uri") || "";
   const clientState = searchParams.get("state") || "";
   const contextKey = JSON.stringify([clientID, returnURI, clientState]);
-  const currentContext = useRef(contextKey);
-  currentContext.current = contextKey;
   const [config, setConfig] = useState<{
     key: string;
     value: PublicLoginConfig;
   } | null>(null);
   const [configError, setConfigError] = useState("");
   const [retry, setRetry] = useState(0);
-  const [accounts, setAccounts] = useState<BrowserAccount[]>([]);
-  const [accountLoading, setAccountLoading] = useState(true);
-  const [accountError, setAccountError] = useState("");
-  const [addingAccount, setAddingAccount] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [phoneCodeLoading, setPhoneCodeLoading] = useState(false);
-  const [wallets, setWallets] = useState<WalletOption[]>([]);
-  const [walletChoice, setWalletChoice] = useState<{
-    provider: WalletProvider;
-    addresses: string[];
-  } | null>(null);
-  const [successName, setSuccessName] = useState<string | null>(null);
-  const busy = useRef(false);
-  const sessionRequest = useRef(0);
   const pageConfig = config?.key === contextKey ? config.value : null;
-  const loginConfig: UnifiedLoginConfig = {
-    brandName: pageConfig?.login.brand_name || "Open Wallet Auth",
-    brandMark: pageConfig?.login.brand_mark || "O",
-    subtitle: pageConfig?.login.subtitle || "",
-    enableRegister: !!pageConfig?.login.enable_register,
-    enablePhone: !!pageConfig?.login.enable_phone,
-    enableGitHub: !!pageConfig?.login.enable_github,
-    enableGoogle: !!pageConfig?.login.enable_google,
-    enableWallet: !!pageConfig?.login.enable_wallet,
-  };
-  const reloadAccounts = useCallback(async () => {
-    const request = ++sessionRequest.current;
-    setAccountLoading(true);
-    try {
-      const result = await publicAuthApi.sessions(clientID);
-      if (request === sessionRequest.current) {
-        setAccounts(result.items);
-        setAccountError("");
-      }
-    } catch (err) {
-      if (request === sessionRequest.current) setAccountError(errorText(err));
-    } finally {
-      if (request === sessionRequest.current) setAccountLoading(false);
-    }
-  }, [clientID]);
-
   useEffect(() => {
     let cancelled = false;
     setConfig(null);
     setConfigError("");
-    setAddingAccount(false);
-    setSuccessName(null);
-    setAccounts([]);
     publicAuthApi
       .loginConfig(clientID, returnURI, clientState)
       .then((value) => {
@@ -115,17 +75,10 @@ export function UnifiedLoginPage() {
       .catch((err) => {
         if (!cancelled) setConfigError(errorText(err));
       });
-    void reloadAccounts();
-    const onFocus = () => {
-      if (!busy.current) void reloadAccounts();
-    };
-    window.addEventListener("focus", onFocus);
     return () => {
       cancelled = true;
-      sessionRequest.current++;
-      window.removeEventListener("focus", onFocus);
     };
-  }, [clientID, returnURI, clientState, contextKey, reloadAccounts, retry]);
+  }, [clientID, returnURI, clientState, contextKey, retry]);
 
   // Refresh display settings without resetting forms or the selected account.
   const configReady = !!pageConfig;
@@ -160,6 +113,109 @@ export function UnifiedLoginPage() {
     };
   }, [clientID, returnURI, clientState, contextKey, configReady]);
 
+  return (
+    <AuthShell
+      heroTitle={pageConfig?.login.hero_title || undefined}
+      brand={pageConfig?.login.brand_name || undefined}
+      mark={pageConfig?.login.brand_mark || undefined}
+      cardLabel={changePassword ? "修改密码" : "账号登录"}
+      context={pageConfig?.client.name || "统一身份认证"}
+    >
+      {configError ? (
+        <Result
+          status="warning"
+          title="暂时无法加载页面"
+          subTitle={configError}
+          extra={
+            <Button onClick={() => setRetry((value) => value + 1)}>重试</Button>
+          }
+        />
+      ) : !pageConfig ? (
+        <div className="auth-skeleton">
+          <Skeleton active paragraph={{ rows: 6 }} />
+        </div>
+      ) : changePassword ? (
+        <ChangePasswordPage
+          key={contextKey}
+          clientID={clientID}
+          loginURL={`/login${search}`}
+        />
+      ) : (
+        <LoginContent
+          key={contextKey}
+          pageConfig={pageConfig}
+          clientState={clientState}
+          search={search}
+        />
+      )}
+    </AuthShell>
+  );
+}
+
+function LoginContent({
+  pageConfig,
+  clientState,
+  search,
+}: {
+  pageConfig: PublicLoginConfig;
+  clientState: string;
+  search: string;
+}) {
+  const clientID = pageConfig.client.client_id;
+  const current = useRef(true);
+  const { message } = App.useApp();
+  const [accounts, setAccounts] = useState<BrowserAccount[]>([]);
+  const [accountLoading, setAccountLoading] = useState(true);
+  const [accountError, setAccountError] = useState("");
+  const [addingAccount, setAddingAccount] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [phoneCodeLoading, setPhoneCodeLoading] = useState(false);
+  const [wallets, setWallets] = useState<WalletOption[]>([]);
+  const [walletChoice, setWalletChoice] = useState<{
+    provider: WalletProvider;
+    addresses: string[];
+  } | null>(null);
+  const [successName, setSuccessName] = useState<string | null>(null);
+  const busy = useRef(false);
+  const sessionRequest = useRef(0);
+  const loginConfig: UnifiedLoginConfig = {
+    subtitle: pageConfig.login.subtitle || "",
+    enableRegister: !!pageConfig.login.enable_register,
+    enablePhone: !!pageConfig.login.enable_phone,
+    enableGitHub: !!pageConfig.login.enable_github,
+    enableGoogle: !!pageConfig.login.enable_google,
+    enableWallet: !!pageConfig.login.enable_wallet,
+  };
+  const reloadAccounts = useCallback(async () => {
+    const request = ++sessionRequest.current;
+    setAccountLoading(true);
+    try {
+      const result = await publicAuthApi.sessions(clientID);
+      if (request === sessionRequest.current) {
+        setAccounts(result.items);
+        setAccountError("");
+      }
+    } catch (err) {
+      if (request === sessionRequest.current) setAccountError(errorText(err));
+    } finally {
+      if (request === sessionRequest.current) setAccountLoading(false);
+    }
+  }, [clientID]);
+
+  useEffect(() => {
+    current.current = true;
+    void reloadAccounts();
+    const onFocus = () => {
+      if (!busy.current) void reloadAccounts();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => {
+      current.current = false;
+      sessionRequest.current++;
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [reloadAccounts]);
+
   const fallbackWallet = useMemo(
     () => (window as unknown as { ethereum?: WalletProvider }).ethereum,
     [],
@@ -193,7 +249,7 @@ export function UnifiedLoginPage() {
   }, []);
 
   const run = async (action: () => Promise<void>) => {
-    if (busy.current || !pageConfig) return;
+    if (busy.current) return;
     busy.current = true;
     setLoading(true);
     try {
@@ -207,7 +263,7 @@ export function UnifiedLoginPage() {
   };
   const finishLogin = (result: AuthResult) => {
     // A response started for another application must never redirect the new page.
-    if (currentContext.current !== contextKey || !pageConfig) return;
+    if (!current.current) return;
     if (!pageConfig.return_uri) {
       setSuccessName(
         result.user.username ||
@@ -233,7 +289,7 @@ export function UnifiedLoginPage() {
       finishLogin(
         await publicAuthApi.login({
           client_id: clientID,
-          return_uri: pageConfig!.return_uri,
+          return_uri: pageConfig.return_uri,
           email: values.email.trim(),
           password: values.password,
         }),
@@ -245,7 +301,7 @@ export function UnifiedLoginPage() {
       finishLogin(
         await publicAuthApi.register({
           client_id: clientID,
-          return_uri: pageConfig!.return_uri,
+          return_uri: pageConfig.return_uri,
           username: values.username?.trim() || email.split("@")[0],
           email,
           password: values.password,
@@ -257,7 +313,7 @@ export function UnifiedLoginPage() {
       finishLogin(
         await publicAuthApi.phoneLogin({
           client_id: clientID,
-          return_uri: pageConfig!.return_uri,
+          return_uri: pageConfig.return_uri,
           phone: values.phone.trim(),
           code: values.code.trim(),
         }),
@@ -291,7 +347,7 @@ export function UnifiedLoginPage() {
         const result = await publicAuthApi.sessionLogin({
           client_id: clientID,
           session_id: account.session_id,
-          return_uri: pageConfig!.return_uri,
+          return_uri: pageConfig.return_uri,
         });
         if (result.user.id !== account.id)
           throw new Error("账号状态已变化，请重新选择");
@@ -325,7 +381,7 @@ export function UnifiedLoginPage() {
     finishLogin(
       await publicAuthApi.walletVerify({
         client_id: clientID,
-        return_uri: pageConfig!.return_uri,
+        return_uri: pageConfig.return_uri,
         address,
         nonce: nonce.nonce,
         signature,
@@ -349,30 +405,16 @@ export function UnifiedLoginPage() {
       const result = await publicAuthApi.startOAuth(provider, {
         client_id: clientID,
         redirect_uri: `${authApiBaseUrl}/api/v1/oauth/${provider}/callback`,
-        return_uri: pageConfig!.return_uri || undefined,
+        return_uri: pageConfig.return_uri || undefined,
         client_state: clientState || undefined,
       });
-      if (currentContext.current === contextKey)
-        window.location.assign(result.auth_url);
+      if (current.current) window.location.assign(result.auth_url);
     });
+  const passwordURL = `/account/password${search}`;
   const chooseAccount = accounts.length > 0 && !addingAccount;
   return (
-    <AuthShell
-      heroTitle={pageConfig?.login.hero_title || undefined}
-      brand={loginConfig.brandName}
-      mark={loginConfig.brandMark}
-      context={pageConfig?.client.name || "统一身份认证"}
-    >
-      {configError ? (
-        <Result
-          status="warning"
-          title="暂时无法登录"
-          subTitle={configError}
-          extra={
-            <Button onClick={() => setRetry((value) => value + 1)}>重试</Button>
-          }
-        />
-      ) : !pageConfig || (accountLoading && !accounts.length) ? (
+    <>
+      {accountLoading && !accounts.length ? (
         <div className="auth-skeleton">
           <Skeleton active paragraph={{ rows: 6 }} />
         </div>
@@ -459,6 +501,14 @@ export function UnifiedLoginPage() {
                       </span>
                       <ArrowRightOutlined className="account-arrow" />
                     </button>
+
+                    <Link
+                      to={passwordURL}
+                      state={{ sessionID: account.session_id }}
+                      aria-label={`修改 ${account.email || account.username || account.id} 的密码`}
+                    >
+                      修改密码
+                    </Link>
                     <Popconfirm
                       title="退出这个账号？"
                       description="将移除此浏览器中的登录状态。"
@@ -503,10 +553,10 @@ export function UnifiedLoginPage() {
           ) : (
             <>
               <Tabs
-                key={contextKey}
                 defaultActiveKey="password"
                 items={buildLoginTabs({
                   loading: loading || accountLoading,
+                  passwordURL,
                   phoneCodeLoading,
                   pageConfig: loginConfig,
                   submitPasswordLogin,
@@ -593,7 +643,7 @@ export function UnifiedLoginPage() {
           </Button>
         ))}
       </Modal>
-    </AuthShell>
+    </>
   );
 }
 

@@ -48,11 +48,33 @@ export const publicAuthApi = {
       skipAdminAuth: true,
     });
   },
-  sessions(clientID: string) {
+  changePassword(
+    clientID: string,
+    accessToken: string,
+    data: {
+      current_password: string;
+      new_password: string;
+    },
+  ) {
+    return request<{ password_changed: boolean }>({
+      url: "/api/v1/auth/password",
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "X-Client-ID": clientID,
+      },
+      data,
+      skipAdminAuth: true,
+    });
+  },
+  sessions(clientID: string, includeLoginMethods = false) {
     return request<{ items: BrowserAccount[] }>({
       url: "/api/v1/auth/sessions",
       method: "GET",
-      params: { client_id: clientID },
+      params: {
+        client_id: clientID,
+        include_login_methods: includeLoginMethods || undefined,
+      },
       skipAdminAuth: true,
     });
   },

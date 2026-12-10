@@ -8,6 +8,7 @@ export function AuthShell({
   context = "统一身份认证",
   heroTitle = "一个账号，\n连接你的应用。",
   admin = false,
+  cardLabel,
 }: {
   children: ReactNode;
   brand?: string;
@@ -15,6 +16,7 @@ export function AuthShell({
   context?: string;
   heroTitle?: string;
   admin?: boolean;
+  cardLabel?: string;
 }) {
   return (
     <main className="auth-shell">
@@ -61,7 +63,7 @@ export function AuthShell({
         </section>
         <section
           className="auth-card"
-          aria-label={admin ? "管理员登录" : "账号登录"}
+          aria-label={cardLabel || (admin ? "管理员登录" : "账号登录")}
         >
           {children}
         </section>

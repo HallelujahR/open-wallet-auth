@@ -17,16 +17,21 @@ func (s *Service) loginMethodSummary(ctx context.Context, userID string) (*login
 	if err != nil || u == nil || !u.IsActive() {
 		return nil, domain.NewError(ErrInvalidCredentials, "authenticated user is unavailable")
 	}
+	return s.loginBindings(ctx, u)
+}
+
+func (s *Service) loginBindings(ctx context.Context, u *user.User) (*loginMethodSummary, error) {
+	var err error
 	var wallets []walletdomain.UserWallet
 	if s.wallets != nil {
-		wallets, err = s.wallets.ListByUserID(ctx, userID)
+		wallets, err = s.wallets.ListByUserID(ctx, u.ID)
 		if err != nil {
 			return nil, err
 		}
 	}
 	var accounts []oauthdomain.Account
 	if s.accounts != nil {
-		accounts, err = s.accounts.ListByUserID(ctx, userID)
+		accounts, err = s.accounts.ListByUserID(ctx, u.ID)
 		if err != nil {
 			return nil, err
 		}

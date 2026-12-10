@@ -13,8 +13,6 @@ export type PhoneValues = {
 };
 
 export type UnifiedLoginConfig = {
-  brandName: string;
-  brandMark: string;
   subtitle: string;
   enableRegister: boolean;
   enablePhone: boolean;

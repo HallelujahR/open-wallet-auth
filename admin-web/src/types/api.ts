@@ -48,7 +48,12 @@ export type OAuthStartResult = {
   state: string;
 };
 
-export type BrowserAccount = AuthUser & { session_id: string; avatar?: string };
+export type BrowserAccount = AuthUser & {
+  session_id: string;
+  avatar?: string;
+  has_password: boolean;
+  login_methods?: string[];
+};
 
 export type PublicLoginConfig = {
   return_uri: string;

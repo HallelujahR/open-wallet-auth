@@ -29,7 +29,7 @@ Business backend
 
 ## Features
 
-- Email/password registration and login
+- Email/password registration, login, and [hosted password changes](docs/INTEGRATION.md#hosted-password-changes)
 - Phone verification-code login
 - Google and GitHub OAuth login and binding
 - Browser wallet login and binding

@@ -104,6 +104,7 @@ type ProfileOAuthAccountResponse struct {
 // ProfileResponse is the current user's persisted identity profile.
 // ProfileResponse 是当前用户的持久化身份资料。
 type ProfileResponse struct {
+	HasPassword  bool                          `json:"has_password"`
 	ID           string                        `json:"id"`
 	Username     string                        `json:"username"`
 	Email        string                        `json:"email,omitempty"`

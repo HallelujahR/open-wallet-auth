@@ -91,18 +91,21 @@ type RefreshResult struct {
 // SessionStatusRequest checks whether the browser has a valid central auth session.
 // SessionStatusRequest 检查浏览器是否已有有效的中台登录会话。
 type SessionStatusRequest struct {
-	ClientID     string
-	SessionToken string
+	IncludeLoginMethods bool
+	ClientID            string
+	SessionToken        string
 }
 
 // SessionStatusResult describes the signed-in user behind a central auth session.
 // SessionStatusResult 描述中台登录会话对应的已登录用户。
 type SessionStatusResult struct {
-	Phone    string
-	Avatar   string
-	UserID   string
-	Username string
-	Email    string
+	LoginMethods []string
+	HasPassword  bool
+	Phone        string
+	Avatar       string
+	UserID       string
+	Username     string
+	Email        string
 }
 
 // SessionLoginRequest exchanges the central auth session for a client-scoped token pair.

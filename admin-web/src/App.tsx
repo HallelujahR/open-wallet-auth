@@ -70,6 +70,10 @@ export function App() {
     >
       <Routes>
         <Route path="/login" element={<UnifiedLoginPage />} />
+        <Route
+          path="/account/password"
+          element={<UnifiedLoginPage changePassword />}
+        />
         <Route element={<AuthLayout />}>
           <Route path="/console/login" element={<AdminLoginPage />} />
         </Route>

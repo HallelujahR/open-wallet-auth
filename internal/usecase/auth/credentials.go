@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -211,8 +212,28 @@ func (s *Service) SessionStatus(ctx context.Context, req SessionStatusRequest) (
 	if err != nil {
 		return nil, err
 	}
+	var methods []string
+	if req.IncludeLoginMethods && u.PasswordHash == "" {
+		bindings, err := s.loginBindings(ctx, u)
+		if err != nil {
+			return nil, err
+		}
+		if u.Phone != "" {
+			methods = append(methods, "phone")
+		}
+		if len(bindings.wallets) > 0 {
+			methods = append(methods, "wallet")
+		}
+		for _, account := range bindings.accounts {
+			if !slices.Contains(methods, account.Provider) {
+				methods = append(methods, account.Provider)
+			}
+		}
+	}
 	return &SessionStatusResult{
-		Phone: u.Phone, Avatar: u.Avatar,
+		LoginMethods: methods,
+		HasPassword:  u.PasswordHash != "",
+		Phone:        u.Phone, Avatar: u.Avatar,
 		UserID:   u.ID,
 		Username: u.Username,
 		Email:    u.Email,

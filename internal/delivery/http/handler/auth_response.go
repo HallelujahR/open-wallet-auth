@@ -58,6 +58,7 @@ func profileResponse(result *authusecase.ProfileResult) dto.ProfileResponse {
 		})
 	}
 	return dto.ProfileResponse{
+		HasPassword:  result.User.PasswordHash != "",
 		ID:           result.User.ID,
 		Username:     result.User.Username,
 		Email:        result.User.Email,

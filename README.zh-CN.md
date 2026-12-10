@@ -29,7 +29,7 @@ Open Wallet Auth 是一个自托管统一认证服务，用来把多个业务系
 
 ## 核心能力
 
-- 邮箱密码注册和登录
+- 邮箱密码注册、登录和[统一账号改密](docs/INTEGRATION.zh-CN.md#统一账号修改密码)
 - 手机验证码登录
 - Google / GitHub OAuth 登录与绑定
 - 浏览器钱包登录与绑定

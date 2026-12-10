@@ -20,12 +20,14 @@ type browserSessionService interface {
 }
 
 type browserAccount struct {
-	SessionID string `json:"session_id"`
-	ID        string `json:"id"`
-	Username  string `json:"username"`
-	Email     string `json:"email,omitempty"`
-	Phone     string `json:"phone,omitempty"`
-	Avatar    string `json:"avatar,omitempty"`
+	LoginMethods []string `json:"login_methods,omitempty"`
+	HasPassword  bool     `json:"has_password"`
+	SessionID    string   `json:"session_id"`
+	ID           string   `json:"id"`
+	Username     string   `json:"username"`
+	Email        string   `json:"email,omitempty"`
+	Phone        string   `json:"phone,omitempty"`
+	Avatar       string   `json:"avatar,omitempty"`
 }
 
 // BrowserSessions returns only identities proven by this browser's credentials.
@@ -41,7 +43,7 @@ func (h *AuthHandler) BrowserSessions(c *gin.Context) {
 		if !legacy && (!strings.HasPrefix(cookie.Name, accountCookiePrefix) || !validSessionID(strings.TrimPrefix(cookie.Name, accountCookiePrefix))) {
 			continue
 		}
-		user, err := h.sessions.SessionStatus(c.Request.Context(), authusecase.SessionStatusRequest{ClientID: c.Query("client_id"), SessionToken: cookie.Value})
+		user, err := h.sessions.SessionStatus(c.Request.Context(), authusecase.SessionStatusRequest{ClientID: c.Query("client_id"), SessionToken: cookie.Value, IncludeLoginMethods: c.Query("include_login_methods") == "true"})
 		if err != nil {
 			var appErr *domain.Error
 			if errors.As(err, &appErr) && appErr.Code == authusecase.ErrInvalidRefreshToken {
@@ -58,7 +60,7 @@ func (h *AuthHandler) BrowserSessions(c *gin.Context) {
 		if _, exists := accounts[id]; exists {
 			continue
 		}
-		accounts[id] = browserAccount{SessionID: id, ID: user.UserID, Username: user.Username, Email: user.Email, Phone: user.Phone, Avatar: user.Avatar}
+		accounts[id] = browserAccount{LoginMethods: user.LoginMethods, HasPassword: user.HasPassword, SessionID: id, ID: user.UserID, Username: user.Username, Email: user.Email, Phone: user.Phone, Avatar: user.Avatar}
 		if legacy {
 			writeSessionCookie(c, accountCookiePrefix+id, cookie.Value, int(authSessionCookieTTL.Seconds()))
 		}

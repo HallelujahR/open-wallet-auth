@@ -226,6 +226,17 @@ a:focus-visible {
   text-align: center;
   line-height: 1.8;
 }
+.password-account-select {
+  width: 100%;
+  margin-bottom: 20px;
+}
+.auth-password-link {
+  margin-top: 12px;
+  text-align: right;
+}
+.account-row > a {
+  white-space: nowrap;
+}
 .auth-back {
   margin: -12px 0 16px -12px;
   color: #7c879a;

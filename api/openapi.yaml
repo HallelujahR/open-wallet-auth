@@ -71,6 +71,12 @@ paths:
           name: client_id
           schema:
             type: string
+        - in: query
+          name: include_login_methods
+          description: Include bound sign-in methods for passwordless browser accounts.
+          schema:
+            type: boolean
+            default: false
       responses:
         "200":
           description: Account display information without credentials
@@ -154,7 +160,7 @@ paths:
         - bearerAuth: []
       responses:
         "200":
-          description: Current user profile
+          description: Current user profile, including the boolean has_password and bound wallets and OAuth accounts.
     patch:
       summary: Update the current authenticated user's display profile
       security:
@@ -657,8 +663,16 @@ components:
   schemas:
     BrowserAccount:
       type: object
-      required: [session_id, id, username]
+      required: [session_id, id, username, has_password]
       properties:
+        has_password:
+          type: boolean
+        login_methods:
+          type: array
+          description: Bound sign-in methods for a passwordless account, when requested and available.
+          items:
+            type: string
+            example: github
         session_id:
           type: string
           description: Non-secret selector; authentication still requires its cookie

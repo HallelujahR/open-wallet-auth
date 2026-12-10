@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -194,6 +195,30 @@ func TestServiceRefreshRotatesRefreshToken(t *testing.T) {
 	}
 	if activity.loginCount != 1 || activity.userClientCount != 1 {
 		t.Fatal("expected refresh activity to be recorded")
+	}
+}
+
+func TestPasswordlessSessionReportsOnlyItsOwnBoundMethods(t *testing.T) {
+	users := newMemoryUsers()
+	users.byID["alice"] = &user.User{ID: "alice", Email: "alice@example.com", Status: user.StatusActive}
+	tokens := newMemoryRefreshTokens()
+	tokens.byHash["hash:session"] = &token.RefreshToken{UserID: "alice", ExpiresAt: time.Now().Add(time.Hour)}
+	wallets := newMemoryWallets()
+	wallets.items["wallet"] = walletdomain.UserWallet{UserID: "alice"}
+	accounts := newMemoryOAuthAccounts()
+	accounts.items["gh1"] = oauthdomain.Account{UserID: "alice", Provider: "github"}
+	accounts.items["gh2"] = oauthdomain.Account{UserID: "alice", Provider: "github"}
+	accounts.items["google"] = oauthdomain.Account{UserID: "bob", Provider: "google"}
+	s := NewService(users, defaultClients(), tokens, nil, nil, nil, wallets, accounts, nil, fakeHasher{}, fakeTokenHasher{}, fakeIssuer{}, false, 0, 0)
+	req := SessionStatusRequest{ClientID: "default", SessionToken: "session", IncludeLoginMethods: true}
+	status, err := s.SessionStatus(context.Background(), req)
+	if err != nil || status.HasPassword || !slices.Equal(status.LoginMethods, []string{"wallet", "github"}) {
+		t.Fatalf("unexpected account status: %+v, err: %v", status, err)
+	}
+	req.IncludeLoginMethods = false
+	status, err = s.SessionStatus(context.Background(), req)
+	if err != nil || len(status.LoginMethods) != 0 {
+		t.Fatalf("unexpected methods in basic session status: %+v, err: %v", status, err)
 	}
 }
 

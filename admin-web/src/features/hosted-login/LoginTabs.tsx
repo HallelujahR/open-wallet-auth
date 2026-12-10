@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import {
   LockOutlined,
-  MailOutlined,
   MobileOutlined,
   PhoneOutlined,
   UserAddOutlined,
 } from "@ant-design/icons";
 import { Button, Form, Input, type TabsProps } from "antd";
+import { Link } from "react-router-dom";
+import { EmailField } from "./EmailField";
 import type {
   PasswordValues,
   PhoneValues,
@@ -17,6 +18,7 @@ import type {
 type BuildLoginTabsInput = {
   loading: boolean;
   phoneCodeLoading: boolean;
+  passwordURL: string;
   pageConfig: UnifiedLoginConfig;
   submitPasswordLogin: (values: PasswordValues) => void;
   sendPhoneCode: (phone: string) => Promise<boolean>;
@@ -38,19 +40,7 @@ export function buildLoginTabs(input: BuildLoginTabsInput): TabsProps["items"] {
           requiredMark={false}
           onFinish={input.submitPasswordLogin}
         >
-          <Form.Item
-            label="邮箱"
-            name="email"
-            rules={[
-              { required: true, type: "email", message: "请输入有效邮箱" },
-            ]}
-          >
-            <Input
-              prefix={<MailOutlined />}
-              placeholder="name@example.com"
-              autoComplete="email"
-            />
-          </Form.Item>
+          <EmailField />
           <Form.Item
             label="密码"
             name="password"
@@ -71,6 +61,11 @@ export function buildLoginTabs(input: BuildLoginTabsInput): TabsProps["items"] {
           >
             登录
           </Button>
+          <div className="auth-password-link">
+            <Link to={input.passwordURL} state={{ sessionID: "other" }}>
+              修改密码
+            </Link>
+          </div>
         </Form>
       ),
     },
@@ -109,19 +104,7 @@ export function buildLoginTabs(input: BuildLoginTabsInput): TabsProps["items"] {
               autoComplete="username"
             />
           </Form.Item>
-          <Form.Item
-            label="邮箱"
-            name="email"
-            rules={[
-              { required: true, type: "email", message: "请输入有效邮箱" },
-            ]}
-          >
-            <Input
-              prefix={<MailOutlined />}
-              placeholder="name@example.com"
-              autoComplete="email"
-            />
-          </Form.Item>
+          <EmailField />
           <Form.Item
             label="密码"
             name="password"
